@@ -212,6 +212,9 @@ function sanitizeJob(raw) {
   job.fromBrowser = job.fromBrowser === true
   // 取り方の指定（再生しながら記録など）は、専用ブラウザで見つけたものだけ受け付ける
   if (job.fromBrowser && (raw?.via === "record" || raw?.via === "browser")) job.via = raw.via
+  if (job.sourceKind === "drm") throw new Error("DRM（著作権保護）がかかった動画はダウンロードできません。")
+  // URL の分からない再生（独自のプレーヤー）は、再生しながら記録するしかない
+  if (job.fromBrowser && job.sourceKind === "stream") job.via = "record"
   return job
 }
 
@@ -412,7 +415,7 @@ app.whenReady().then(() => {
     // yt-dlp が拒まれたら、専用ブラウザで見つけたもの（HLS・動画ファイル）はブラウザ経由で取り直す
     startBrowser: (job) => browserDl.start(job, store.getSettings()),
     // 再生しながらの記録は HLS だけ
-    canBrowser: (job, mode) => job.fromBrowser === true && !["dash", "mss"].includes(job.sourceKind) && !job.sections && !job.playlist && (mode !== "record" || job.sourceKind === "hls" || /\.m3u8(?:$|[?#])/i.test(job.url)),
+    canBrowser: (job, mode) => job.fromBrowser === true && !["dash", "mss", "stream", "drm"].includes(job.sourceKind) && !job.sections && !job.playlist && (mode !== "record" || job.sourceKind === "hls" || /\.m3u8(?:$|[?#])/i.test(job.url)),
     discard: (job) => browserDl.discard(job, store.getSettings()),
     getSettings: () => store.getSettings(),
     spawnYtdlp: (args) => spawnTool(tools.paths().ytdlp, args),

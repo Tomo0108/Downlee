@@ -186,7 +186,9 @@ function createMockBridge(): DownleeBridge {
         found = [
           { id: "f1", url: "https://cdn.example.com/hls/master.m3u8", pageUrl: s.url!, pageTitle: "Example 動画ページ", kind: "hls", contentType: "application/vnd.apple.mpegurl", size: null, at: new Date().toISOString() },
           { id: "f2", url: "https://cdn.example.com/media/intro.mp4", pageUrl: s.url!, pageTitle: "Example 動画ページ", kind: "video", contentType: "video/mp4", size: 48_200_000, at: new Date().toISOString() },
-        ]
+          { id: "f3", url: s.url!, pageUrl: s.url!, pageTitle: "独自プレーヤーの動画", kind: "stream", contentType: null, size: null, duration: 1325, height: 1080, at: new Date().toISOString() },
+          { id: "f4", url: s.url!, pageUrl: s.url!, pageTitle: "有料配信の作品", kind: "drm", drm: true, contentType: null, size: null, at: new Date().toISOString() },
+        ].filter(() => !/empty/.test(s.url!)) as FoundMedia[]
         subs.found.forEach((cb) => cb(found))
       }, 1200)
       return s

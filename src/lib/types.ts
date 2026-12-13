@@ -195,8 +195,13 @@ export interface FoundMedia {
   url: string
   pageUrl: string
   pageTitle: string
-  kind: "hls" | "dash" | "mss" | "video" | "audio"
+  /** stream：URL の分からない再生（MediaSource など。録画だけできる）、drm：DRM で保護された再生（保存できない） */
+  kind: "hls" | "dash" | "mss" | "video" | "audio" | "stream" | "drm"
   contentType: string | null
+  /** DRM（Widevine・PlayReady・FairPlay）で保護されている */
+  drm?: boolean
+  /** ライブ配信（長さが決まっていない） */
+  live?: boolean
   size: number | null
   at: string
   /** 見つけたときのページ移動の番号（BrowserState.nav と同じなら、いま開いているページの分） */
@@ -219,6 +224,8 @@ export interface BrowserState {
   canGoBack?: boolean
   canGoForward?: boolean
   loading?: boolean
+  /** 広告ブロックを、アプリを閉じるまで止めている */
+  adblockPaused?: boolean
 }
 
 export interface ExtensionInfo {
@@ -277,7 +284,7 @@ export interface DownleeBridge {
   pathForFile(file: File): string
   readClipboard(): Promise<string>
   openBrowser(url?: string): Promise<BrowserState>
-  controlBrowser(action: "back" | "forward" | "reload" | "close" | "focus"): Promise<BrowserState>
+  controlBrowser(action: "back" | "forward" | "reload" | "close" | "focus" | "pause-adblock"): Promise<BrowserState>
   browserState(): Promise<BrowserState>
   listFound(): Promise<FoundMedia[]>
   clearFound(): Promise<void>

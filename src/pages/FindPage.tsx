@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CircleDot, Download, Globe, Loader2, RotateCw, Radar, Search, Trash2, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, CircleDot, Download, Globe, Loader2, RotateCw, Radar, Search, ShieldAlert, ShieldOff, Trash2, X } from "lucide-react"
 import { type FormEvent, useEffect, useState } from "react"
 import { HelpButton } from "@/components/HelpButton"
 import { IconButton, ListFrame, Thumb, useNotice, PageShell } from "@/components/common"
@@ -12,7 +12,7 @@ import { formatBytes, formatDuration, hostOf } from "@/lib/format"
 import { presetById, requestFor } from "@/lib/presets"
 import type { BrowserState, FoundMedia, Settings } from "@/lib/types"
 
-const KIND_LABEL: Record<FoundMedia["kind"], string> = { hls: "HLS", dash: "DASH", mss: "Smooth", video: "動画", audio: "音声" }
+const KIND_LABEL: Record<FoundMedia["kind"], string> = { hls: "HLS", dash: "DASH", mss: "Smooth", video: "動画", audio: "音声", stream: "再生中", drm: "DRM" }
 
 /** 見つける：専用ブラウザでページを開き、再生される動画・音声を拾う */
 export function FindPage({ settings, onAnalyze }: { settings: Settings; onAnalyze: (url: string, opts: { fromBrowser: boolean; referer?: string }) => void }) {
@@ -61,16 +61,17 @@ export function FindPage({ settings, onAnalyze }: { settings: Settings; onAnalyz
   const list = allPages ? found : visible
   const hidden = found.length - visible.length
   const analyzePage = () => state.url && onAnalyze(state.url, { fromBrowser: true })
+  const canPauseAdblock = state.open && settings.adBlock !== false && !state.adblockPaused
 
   return (
     <PageShell title="見つける" help={
           <HelpButton
             title="見つける"
             sections={[
-              { title: "使い方", items: ["ページを Downlee 専用のブラウザで開き、動画を再生してください。ページが読み込んだ動画・音声がここに並びます。", "［保存］で選んだ形式で保存します。［読み込む］では画質を選べます。", "HLS・DASH の容量に付く「約」は、画質と長さからの見積もりです。", "サイトに拒まれて保存できないときは、専用ブラウザのページから直接取り直します（HLS・動画ファイル）。保存が終わるまで、そのページを開いたままにしてください。", "それでも拒まれる HLS は、ページを読み直して最高画質・速めの再生で流し、プレーヤーが受け取ったデータをそのまま保存します（画質は落ちません）。", "［録画］で、最初からこの方法を選べます。上の赤い丸は、開いているページを丸ごと録画します。", "HLS 以外（DASH や独自のプレーヤー）とライブ配信は、プレーヤーが再生用に受け取ったデータをそのまま記録します。ライブ配信は旗のボタン［ここで終えて保存］で終えます。", "［このページを読み込む］は、開いているページそのものを［ダウンロード］で読み込みます。"] },
+              { title: "使い方", items: ["ページを Downlee 専用のブラウザで開き、動画を再生してください。ページが読み込んだ動画・音声がここに並びます。", "［保存］で選んだ形式で保存します。［読み込む］では画質を選べます。", "HLS・DASH の容量に付く「約」は、画質と長さからの見積もりです。", "サイトに拒まれて保存できないときは、専用ブラウザのページから直接取り直します（HLS・動画ファイル）。保存が終わるまで、そのページを開いたままにしてください。", "それでも拒まれる HLS は、ページを読み直して最高画質・速めの再生で流し、プレーヤーが受け取ったデータをそのまま保存します（画質は落ちません）。", "［録画］で、最初からこの方法を選べます。上の赤い丸は、開いているページを丸ごと録画します。", "HLS 以外（DASH や独自のプレーヤー）とライブ配信は、プレーヤーが再生用に受け取ったデータをそのまま記録します。ライブ配信は旗のボタン［ここで終えて保存］で終えます。", "［このページを読み込む］は、開いているページそのものを［ダウンロード］で読み込みます。", "「再生中」は、URL を出さない独自のプレーヤーで再生している動画です。［録画］で、プレーヤーが受け取ったデータをそのまま保存します。"] },
               { title: "ログインが必要なサイト", items: ["専用ブラウザでログインしておくと、そのログイン状態でダウンロードします。", "ログイン情報は Downlee の中だけに保存され、ふだんのブラウザとは分かれています。［設定］から消せます。"] },
               { title: "広告", items: ["専用ブラウザでは広告と追跡をブロックし、動画広告らしいものは隠します（［設定］で切り替え）。", "ほかのページで見つかったものと広告らしいものは［すべて］で表示します。", "ブラウザの拡張機能（展開済みのフォルダ）も［設定］から入れられます。"] },
-              { title: "見つからないとき", items: ["一度再生を始めると見つかることがあります。", "それでも出ないときは［このページを読み込む］で、ページごと読み込めます。", "［すべて］を押すと、広告と判定して隠したものも表示します。", "DRM（著作権保護）がかかった動画は再生もダウンロードもできません。", "除外するサイトは［設定］で指定できます。"] },
+              { title: "見つからないとき", items: ["一度再生を始めると見つかることがあります。", "拡張子や種類をごまかした HLS・DASH も、中身を見て見つけます。", "広告ブロックを見て動画を出さないサイトでは、［広告ブロックを止めて読み直す］を押してください（アプリを閉じるまで止めます）。", "それでも出ないときは［このページを読み込む］で、ページごと読み込めます。", "［すべて］を押すと、広告と判定して隠したものも表示します。", "DRM（著作権保護）がかかった動画は「DRM」と表示され、ダウンロードできません。", "除外するサイトは［設定］で指定できます。"] },
               { title: "操作", items: ["専用ブラウザでは Alt+← で戻る、Alt+→ で進む、F5 で読み直しです。"] },
             ]}
           />
@@ -139,15 +140,25 @@ export function FindPage({ settings, onAnalyze }: { settings: Settings; onAnalyz
             emptyTitle={state.open ? "動画を再生しても出ないときは、ページごと読み込めます" : "ページを開くと、再生される動画がここに並びます"}
             emptyAction={
               state.open && state.url ? (
-                <Button size="sm" variant="secondary" onClick={analyzePage}>
-                  <Search />
-                  このページを読み込む
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button size="sm" variant="secondary" onClick={analyzePage}>
+                    <Search />
+                    このページを読み込む
+                  </Button>
+                  {canPauseAdblock && (
+                    <Button size="sm" variant="secondary" onClick={() => void bridge.controlBrowser("pause-adblock")}>
+                      <ShieldOff />
+                      広告ブロックを止めて読み直す
+                    </Button>
+                  )}
+                </div>
               ) : undefined
             }
           >
             <ul className="flex flex-col gap-0.5">
-              {list.map((m) => (
+              {list.map((m) => {
+                const blocked = m.kind === "drm" || m.drm === true
+                return (
                 <li key={m.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-accent/60">
                   <Thumb src={m.thumbnail} audio={m.kind === "audio"} className="w-24" />
                   <div className="min-w-0 flex-1">
@@ -162,26 +173,44 @@ export function FindPage({ settings, onAnalyze }: { settings: Settings; onAnalyz
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums" title={m.url}>
-                      {[m.size ? `${m.sizeApprox ? "約 " : ""}${formatBytes(m.size)}` : "", m.height ? `${m.height}p` : "", formatDuration(m.duration), hostOf(m.url)].filter(Boolean).join(" · ")}
-                    </div>
+                    {blocked ? (
+                      <div className="mt-0.5 flex items-center gap-1 truncate text-xs text-[var(--semantic-danger-fg)]">
+                        <ShieldAlert className="size-3.5 shrink-0" />
+                        DRM（著作権保護）がかかっているため、ダウンロードできません
+                      </div>
+                    ) : (
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums" title={m.url}>
+                        {[m.size ? `${m.sizeApprox ? "約 " : ""}${formatBytes(m.size)}` : "", m.height ? `${m.height}p` : "", m.live ? "ライブ" : formatDuration(m.duration), hostOf(m.url)].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
                   </div>
+                  {!blocked && (
                   <Button size="sm" variant="ghost" onClick={() => onAnalyze(m.url, { fromBrowser: true, referer: m.pageUrl })}>
                     <Search />
                     読み込む
                   </Button>
-                  {m.kind === "hls" && (
+                  )}
+                  {!blocked && m.kind === "stream" && (
+                    <Button size="sm" onClick={() => void download(m, "record")} title="再生しながら記録（最高画質）">
+                      <CircleDot />
+                      録画
+                    </Button>
+                  )}
+                  {!blocked && m.kind === "hls" && (
                     <Button size="sm" variant="ghost" onClick={() => void download(m, "record")} title="再生しながら記録（最高画質）">
                       <CircleDot className="text-destructive" />
                       録画
                     </Button>
                   )}
+                  {!blocked && m.kind !== "stream" && (
                   <Button size="sm" onClick={() => void download(m)}>
                     <Download />
                     保存
                   </Button>
+                  )}
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </ListFrame>
         </section>
